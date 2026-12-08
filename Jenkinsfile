@@ -25,6 +25,12 @@ pipeline {
                 sh 'docker build -t devsecops-app:build-${BUILD_NUMBER} .'
             }
         }
+
+        stage('Automated Testing') {
+            steps {
+                sh 'docker run --rm devsecops-app:build-${BUILD_NUMBER} python -m unittest test_app -v'
+            }
+        }
     }
 
     post {
