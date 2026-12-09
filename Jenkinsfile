@@ -20,6 +20,36 @@ pipeline {
             }
         }
 
+        stage('SonarQube Analysis') {
+            steps {
+                script {
+                    def scannerHome = tool 'SonarScanner'
+
+                    withSonarQubeEnv('SonarQube') {
+                        sh """
+                            ${scannerHome}/bin/sonar-scanner \
+                            -Dsonar.projectKey=devsecops-ci-cd-project \
+                            -Dsonar.projectName="DevSecOps CI/CD Project" \
+                            -Dsonar.sources=. \
+                            -Dsonar.exclusions=venv/**,.venv/**,**/__pycache__/**,test_app.py \
+                            -Dsonar.python.version=3.12
+                        """
+                    }
+                }
+            }
+        }
+
+        stage('SonarQube Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate(
+                        abortPipeline: true,
+                        webhookSecretId: 'sonarqube-webhook-secret'
+                    )
+                }
+            }
+        }
+
         stage('Build Docker Image') {
             steps {
                 sh 'docker build --pull --no-cache -t devsecops-app:build-${BUILD_NUMBER} .'
