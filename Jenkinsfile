@@ -22,7 +22,7 @@ pipeline {
 
         stage('Build Docker Image') {
             steps {
-                sh 'docker build -t devsecops-app:build-${BUILD_NUMBER} .'
+                sh 'docker build --pull --no-cache -t devsecops-app:build-${BUILD_NUMBER} .'
             }
         }
 
@@ -32,7 +32,7 @@ pipeline {
             }
         }
 
-        stage('Trivy Security Scan') {
+        stage('Trivy Security Report') {
             steps {
                 sh '''
                     docker run --rm \
@@ -42,6 +42,22 @@ pipeline {
                     --scanners vuln \
                     --severity HIGH,CRITICAL \
                     --exit-code 0 \
+                    devsecops-app:build-${BUILD_NUMBER}
+                '''
+            }
+        }
+
+        stage('Trivy Security Gate') {
+            steps {
+                sh '''
+                    docker run --rm \
+                    -v /var/run/docker.sock:/var/run/docker.sock \
+                    -v trivy-cache:/root/.cache/ \
+                    aquasec/trivy:0.77.0 image \
+                    --scanners vuln \
+                    --severity HIGH,CRITICAL \
+                    --ignore-unfixed \
+                    --exit-code 1 \
                     devsecops-app:build-${BUILD_NUMBER}
                 '''
             }
